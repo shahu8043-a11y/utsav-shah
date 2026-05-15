@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Cricket Tap Game</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: linear-gradient(180deg, #87CEEB 0%, #b0e0f7 40%, #4a8c3f 75%, #3a6e30 100%);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    font-family: 'Georgia', serif;
+    touch-action: none;
+    user-select: none;
+  }
+  #pitch {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 55%;
+    background: linear-gradient(180deg, #c8a96e 0%, #b8935a 100%);
+    border-left: 3px solid #fff;
+    border-right: 3px solid #fff;
+    z-index: 1;
+  }
+  #pitch::before, #pitch::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 2px;
+    background: #fff;
+  }
+  #pitch::after { top: 20px; }
+  .crease {
+    position: absolute;
+    width: 130%;
+    left: -15%;
+    height: 2px;
+    background: #fff;
+  }
+  #score-box {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    text-align: center;
+  }
+  #score-label {
+    font-size: 13px;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    letter-spacing: 2px;
+    font-family: 'Georgia', serif;
+  }
+  #score-value {
+    font-size: 52px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 20px rgba(255,200,50,0.4);
+    line-height: 1;
+    font-family: 'Georgia', serif;
+  }
+  #streak {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    z-index: 100;
+    text-align: center;
+    background: rgba(0,0,0,0.3);
+    border-radius: 10px;
+    padding: 6px 12px;
+  }
+  #streak-label { font-size: 11px; color: #ffd700; letter-spacing: 1px; }
+  #streak-value { font-size: 24px; font-weight: bold; color: #ffd700; }
+  #hint {
+    position: absolute;
+    bottom: 140px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    color: rgba(255,255,255,0.85);
+    font-size: 15px;
+    text-align: center;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    animation: pulse 1.5s infinite;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  #ball {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ff5555, #cc0000);
+    box-shadow: 2px 2px 8px rgba(0,0,0,0.5);
+    z-index: 50;
+    cursor: pointer;
+    transition: transform 0.05s;
+    display: none;
+  }
+  #ball::before {
+    content: '';
+    position: absolute;
+    top: 5px; left: 4px;
+    width: 8px; height: 16px;
+    border: 1.5px solid rgba(255,255,255,0.6);
+    border-radius: 50%;
+    transform: rotate(20deg);
+  }
+  #ball.hit { animation: hitFlash 0.15s ease; }
+  @keyframes hitFlash {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.5); background: radial-gradient(circle at 35% 35%, #ffdd55, #ff8800); }
+    100% { transform: scale(1); }
+  }
+  .hit-text {
+    position: absolute;
+    font-size: 26px;
+    font-weight: bold;
+    color: #ffd700;
+    text-shadow: 0 0 10px rgba(255,100,0,0.9), 0 2px 4px rgba(0,0,0,0.5);
+    z-index: 200;
+    pointer-events: none;
+    animation: floatUp 0.8s ease-out forwards;
+    font-family: 'Georgia', serif;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: scale(1.2) translateY(0); }
+    100% { opacity: 0; transform: scale(0.8) translateY(-70px); }
+  }
+  .miss-text {
+    position: absolute;
+    font-size: 20px;
+    font-weight: bold;
+    color: #ff4444;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    z-index: 200;
+    pointer-events: none;
+    animation: floatUp 0.8s ease-out forwards;
+    font-family: 'Georgia', serif;
+  }
+  #player-svg {
+    position: absolute;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    pointer-events: none;
+    width: 100px;
+    height: 180px;
+  }
+  #player-svg.swing { animation: batSwing 0.3s ease-out; }
+  @keyframes batSwing {
+    0% { transform: translateX(-50%) rotate(0deg); }
+    40% { transform: translateX(-50%) rotate(-15deg) scaleX(1.05); }
+    100% { transform: translateX(-50%) rotate(0deg); }
+  }
+  #ground {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 60px;
+    background: linear-gradient(180deg, #4a8c3f, #3a6e30);
+    z-index: 2;
+  }
+  #crowd {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 120px;
+    z-index: 0;
+    pointer-events: none;
+  }
+  #gameover {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 300;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    text-align: center;
+  }
+  #gameover.show { display: flex; }
+  #gameover h2 {
+    font-size: 44px;
+    color: #ffd700;
+    text-shadow: 0 0 20px rgba(255,200,0,0.7);
+    margin-bottom: 10px;
+  }
+  #gameover p { font-size: 20px; margin-bottom: 8px; }
+  #gameover .best { font-size: 16px; color: #aaa; margin-bottom: 30px; }
+  #restart-btn {
+    padding: 14px 40px;
+    font-size: 20px;
+    background: #ffd700;
+    color: #333;
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+    font-family: 'Georgia', serif;
+    font-weight: bold;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  }
+  #restart-btn:hover { background: #ffec55; }
+  .cloud {
+    position: absolute;
+    background: rgba(255,255,255,0.7);
+    border-radius: 50px;
+    pointer-events: none;
+  }
+  #lives {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    z-index: 100;
+    display: flex;
+    gap: 5px;
+  }
+  .life-dot {
+    width: 14px; height: 14px;
+    background: #ff4444;
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(255,50,50,0.7);
+    transition: all 0.3s;
+  }
+  .life-dot.lost { background: rgba(255,255,255,0.2); box-shadow: none; }
+  .trail {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255,150,100,0.4);
+    pointer-events: none;
+    z-index: 45;
+    animation: trailFade 0.3s ease-out forwards;
+  }
+  @keyframes trailFade {
+    to { opacity: 0; transform: scale(0.2); }
+  }
+  @keyframes cloudMove {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(110vw); }
+  }
+</style>
+</head>
+<body>
+
+<div class="cloud" style="top:20px;left:5%;width:90px;height:30px;animation:cloudMove 20s linear infinite;"></div>
+<div class="cloud" style="top:40px;left:60%;width:70px;height:22px;animation:cloudMove 28s linear infinite reverse;"></div>
+<div class="cloud" style="top:10px;left:35%;width:55px;height:18px;animation:cloudMove 35s linear infinite;"></div>
+
+<svg id="crowd" viewBox="0 0 400 80" preserveAspectRatio="none">
+  <ellipse cx="30" cy="70" rx="18" ry="22" fill="#e67" opacity="0.7"/>
+  <ellipse cx="60" cy="65" rx="16" ry="20" fill="#57a" opacity="0.7"/>
+  <ellipse cx="88" cy="72" rx="14" ry="18" fill="#6a5" opacity="0.7"/>
+  <ellipse cx="115" cy="68" rx="16" ry="21" fill="#c74" opacity="0.7"/>
+  <ellipse cx="143" cy="73" rx="15" ry="19" fill="#49a" opacity="0.7"/>
+  <ellipse cx="170" cy="67" rx="17" ry="22" fill="#e55" opacity="0.7"/>
+  <ellipse cx="198" cy="72" rx="14" ry="18" fill="#7a4" opacity="0.7"/>
+  <ellipse cx="225" cy="68" rx="16" ry="21" fill="#a56" opacity="0.7"/>
+  <ellipse cx="253" cy="73" rx="15" ry="19" fill="#5a9" opacity="0.7"/>
+  <ellipse cx="280" cy="67" rx="17" ry="23" fill="#d65" opacity="0.7"/>
+  <ellipse cx="308" cy="72" rx="14" ry="18" fill="#68b" opacity="0.7"/>
+  <ellipse cx="335" cy="68" rx="16" ry="21" fill="#b74" opacity="0.7"/>
+  <ellipse cx="363" cy="73" rx="15" ry="19" fill="#4a8" opacity="0.7"/>
+  <ellipse cx="390" cy="67" rx="18" ry="22" fill="#c55" opacity="0.7"/>
+  <ellipse cx="45" cy="48" rx="10" ry="13" fill="#fa8" opacity="0.5"/>
+  <ellipse cx="128" cy="44" rx="9" ry="12" fill="#8af" opacity="0.5"/>
+  <ellipse cx="215" cy="46" rx="10" ry="13" fill="#af8" opacity="0.5"/>
+  <ellipse cx="300" cy="45" rx="9" ry="12" fill="#f8a" opacity="0.5"/>
+  <ellipse cx="380" cy="48" rx="10" ry="13" fill="#8fa" opacity="0.5"/>
+  <rect x="155" y="5" width="90" height="35" rx="4" fill="#222" opacity="0.8"/>
+  <text x="200" y="18" text-anchor="middle" font-size="8" fill="#ffd700" font-family="Georgia">CRICKET ARENA</text>
+  <text x="200" y="34" text-anchor="middle" font-size="10" fill="#fff" font-family="Georgia" id="crowd-score">0</text>
+</svg>
+
+<div id="pitch">
+  <div class="crease" style="top:20px;"></div>
+  <div class="crease" style="top:40px;"></div>
+  <div class="crease" style="bottom:20px;"></div>
+  <div class="crease" style="bottom:40px;"></div>
+</div>
+
+<div id="ground"></div>
+
+<div id="score-box">
+  <div id="score-label">RUNS</div>
+  <div id="score-value">0</div>
+</div>
+
+<div id="lives">
+  <div class="life-dot" id="l1"></div>
+  <div class="life-dot" id="l2"></div>
+  <div class="life-dot" id="l3"></div>
+</div>
+
+<div id="streak">
+  <div id="streak-label">STREAK</div>
+  <div id="streak-value">0</div>
+</div>
+
+<div id="hint">🏏 Tap the ball to hit!</div>
+
+<div id="ball"></div>
+
+<svg id="player-svg" viewBox="0 0 100 180" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="38" cy="174" rx="14" ry="5" fill="#1a1a2e"/>
+  <ellipse cx="62" cy="174" rx="14" ry="5" fill="#1a1a2e"/>
+  <rect x="28" y="120" width="18" height="52" rx="6" fill="#f0f0f0" stroke="#ccc" stroke-width="1"/>
+  <rect x="54" y="120" width="18" height="52" rx="6" fill="#f0f0f0" stroke="#ccc" stroke-width="1"/>
+  <line x1="28" y1="135" x2="46" y2="135" stroke="#aaa" stroke-width="1.5"/>
+  <line x1="28" y1="148" x2="46" y2="148" stroke="#aaa" stroke-width="1.5"/>
+  <line x1="54" y1="135" x2="72" y2="135" stroke="#aaa" stroke-width="1.5"/>
+  <line x1="54" y1="148" x2="72" y2="148" stroke="#aaa" stroke-width="1.5"/>
+  <rect x="30" y="95" width="40" height="35" rx="4" fill="#e8e8e8"/>
+  <rect x="26" y="58" width="48" height="45" rx="6" fill="#003087"/>
+  <rect x="26" y="58" width="8" height="45" rx="3" fill="#ffd700"/>
+  <rect x="66" y="58" width="8" height="45" rx="3" fill="#ffd700"/>
+  <text x="50" y="88" text-anchor="middle" font-size="14" fill="#fff" font-weight="bold" font-family="Arial">18</text>
+  <ellipse cx="22" cy="105" rx="8" ry="10" fill="#cc3300"/>
+  <ellipse cx="78" cy="90" rx="8" ry="10" fill="#cc3300"/>
+  <line x1="16" y1="99" x2="14" y2="95" stroke="#aa2200" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="19" y1="97" x2="17" y2="92" stroke="#aa2200" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="22" y1="96" x2="21" y2="91" stroke="#aa2200" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="74" y1="84" x2="72" y2="79" stroke="#aa2200" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="77" y1="82" x2="76" y2="77" stroke="#aa2200" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="80" y1="82" x2="80" y2="77" stroke="#aa2200" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="26" y1="70" x2="20" y2="105" stroke="#003087" stroke-width="10" stroke-linecap="round"/>
+  <line x1="74" y1="65" x2="80" y2="90" stroke="#003087" stroke-width="10" stroke-linecap="round"/>
+  <rect x="78" y="75" width="10" height="55" rx="3" fill="#c8963e" stroke="#a07030" stroke-width="1"/>
+  <rect x="76" y="120" width="14" height="12" rx="2" fill="#8B6914" stroke="#6b4f10" stroke-width="1"/>
+  <line x1="82" y1="80" x2="82" y2="128" stroke="#b07530" stroke-width="0.5" opacity="0.6"/>
+  <line x1="85" y1="80" x2="85" y2="128" stroke="#b07530" stroke-width="0.5" opacity="0.6"/>
+  <rect x="44" y="48" width="12" height="14" rx="4" fill="#f5c3a0"/>
+  <ellipse cx="50" cy="30" rx="24" ry="20" fill="#003087"/>
+  <ellipse cx="50" cy="20" rx="22" ry="14" fill="#003087"/>
+  <rect x="30" y="35" width="30" height="18" rx="2" fill="none" stroke="#888" stroke-width="1.5"/>
+  <line x1="36" y1="35" x2="36" y2="53" stroke="#888" stroke-width="1"/>
+  <line x1="42" y1="35" x2="42" y2="53" stroke="#888" stroke-width="1"/>
+  <line x1="48" y1="35" x2="48" y2="53" stroke="#888" stroke-width="1"/>
+  <line x1="54" y1="35" x2="54" y2="53" stroke="#888" stroke-width="1"/>
+  <line x1="30" y1="41" x2="60" y2="41" stroke="#888" stroke-width="1"/>
+  <line x1="30" y1="47" x2="60" y2="47" stroke="#888" stroke-width="1"/>
+  <ellipse cx="50" cy="22" rx="7" ry="6" fill="#ffd700"/>
+  <text x="50" y="25" text-anchor="middle" font-size="7" fill="#003087" font-weight="bold">IN</text>
+  <ellipse cx="45" cy="75" rx="9" ry="11" fill="#004aad" opacity="0.5"/>
+  <circle cx="42" cy="44" r="2" fill="#fff"/>
+  <circle cx="48" cy="44" r="2" fill="#fff"/>
+  <circle cx="42.5" cy="44" r="1" fill="#333"/>
+  <circle cx="48.5" cy="44" r="1" fill="#333"/>
+</svg>
+
+<div id="gameover">
+  <h2>OUT!</h2>
+  <p id="final-score">You scored <span id="go-score">0</span> runs</p>
+  <p class="best" id="best-score">Best: 0</p>
+  <button id="restart-btn" onclick="startGame()">Play Again</button>
+</div>
+
+<script>
+  const ball = document.getElementById('ball');
+  const scoreVal = document.getElementById('score-value');
+  const streakVal = document.getElementById('streak-value');
+  const hintEl = document.getElementById('hint');
+  const gameoverEl = document.getElementById('gameover');
+  const goScore = document.getElementById('go-score');
+  const bestScoreEl = document.getElementById('best-score');
+  const playerSvg = document.getElementById('player-svg');
+  const crowdScore = document.getElementById('crowd-score');
+  const lifeDots = [document.getElementById('l1'), document.getElementById('l2'), document.getElementById('l3')];
+
+  let score = 0, streak = 0, lives = 3, bestScore = 0;
+  let ballX = 0, ballY = 0;
+  let ballVX = 0, ballVY = 0;
+  let animId = null;
+  let ballActive = false;
+  let gameRunning = false;
+  let speed = 4;
+  let trailTimer = 0;
+
+  const W = () => window.innerWidth;
+  const H = () => window.innerHeight;
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function launchBall() {
+    if (!gameRunning) return;
+    ball.style.display = 'block';
+    ball.classList.remove('hit');
+
+    const pitchCentreX = W() / 2;
+    const playerX = W() / 2;
+    const playerY = H() - 110;
+
+    ballX = pitchCentreX - 14;
+    ballY = -30;
+
+    const wobble = rand(-6, 6);
+    const dx = (playerX + wobble) - pitchCentreX;
+    const dy = playerY - ballY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    ballVX = (dx / dist) * speed;
+    ballVY = (dy / dist) * speed;
+
+    ballActive = true;
+    hintEl.style.display = 'block';
+    moveBall();
+  }
+
+  function moveBall() {
+    if (!gameRunning || !ballActive) return;
+
+    ballX += ballVX;
+    ballY += ballVY;
+
+    ballVX += (Math.random() - 0.5) * 0.02;
+    ballVY += 0.06;
+
+    ball.style.left = ballX + 'px';
+    ball.style.top = ballY + 'px';
+
+    trailTimer++;
+    if (trailTimer % 4 === 0) spawnTrail(ballX + 14, ballY + 14);
+
+    if (ballY > H() + 50) { ballMissed(); return; }
+    if (ballX < -60 || ballX > W() + 60) { ballMissed(); return; }
+
+    animId = requestAnimationFrame(moveBall);
+  }
+
+  function spawnTrail(x, y) {
+    const t = document.createElement('div');
+    t.className = 'trail';
+    const sz = Math.random() * 12 + 4;
+    t.style.cssText = `left:${x - sz/2}px;top:${y - sz/2}px;width:${sz}px;height:${sz}px`;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 320);
+  }
+
+  function ballMissed() {
+    ballActive = false;
+    ball.style.display = 'none';
+    cancelAnimationFrame(animId);
+    streak = 0;
+    streakVal.textContent = streak;
+    lives--;
+    updateLives();
+    showFloatingText('MISSED!', W() / 2, H() * 0.4, false);
+    if (lives <= 0) {
+      setTimeout(endGame, 600);
+    } else {
+      setTimeout(launchBall, 1000);
+    }
+  }
+
+  function updateLives() {
+    lifeDots.forEach((dot, i) => dot.classList.toggle('lost', i >= lives));
+  }
+
+  function showFloatingText(text, x, y, isHit) {
+    const el = document.createElement('div');
+    el.className = isHit ? 'hit-text' : 'miss-text';
+    el.textContent = text;
+    el.style.left = (x - 40) + 'px';
+    el.style.top = (y - 30) + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function hitBall(e) {
+    if (!ballActive || !gameRunning) return;
+    const cx = ballX + 14, cy = ballY + 14;
+    const px = (e.clientX || e.touches?.[0]?.clientX || 0);
+    const py = (e.clientY || e.touches?.[0]?.clientY || 0);
+    const dist = Math.sqrt((px - cx) ** 2 + (py - cy) ** 2);
+    if (dist > 60) return;
+
+    score++;
+    streak++;
+    if (score > bestScore) bestScore = score;
+    scoreVal.textContent = score;
+    crowdScore.textContent = score;
+    streakVal.textContent = streak;
+    speed = 4 + Math.floor(score / 5) * 0.6;
+
+    playerSvg.classList.remove('swing');
+    void playerSvg.offsetWidth;
+    playerSvg.classList.add('swing');
+    setTimeout(() => playerSvg.classList.remove('swing'), 300);
+
+    ball.classList.add('hit');
+    setTimeout(() => ball.classList.remove('hit'), 150);
+
+    const texts = score > 15 ? ['SIX!', 'FOUR!', 'BOUNDARY!', 'SMASH!', 'BOOM!'] :
+                  score > 8  ? ['FOUR!', 'GREAT!', 'SHOT!', 'HIT!'] :
+                               ['HIT!', 'SHOT!', 'RUN!'];
+    showFloatingText(texts[Math.floor(Math.random() * texts.length)], cx, cy, true);
+
+    ballActive = false;
+    cancelAnimationFrame(animId);
+    ball.style.display = 'none';
+
+    document.getElementById('crowd').style.opacity = '1';
+    setTimeout(() => document.getElementById('crowd').style.opacity = '0.85', 200);
+
+    const delay = Math.max(300, 900 - score * 20);
+    setTimeout(launchBall, delay);
+  }
+
+  function endGame() {
+    gameRunning = false;
+    ball.style.display = 'none';
+    cancelAnimationFrame(animId);
+    goScore.textContent = score;
+    bestScoreEl.textContent = 'Best: ' + bestScore + ' runs';
+    gameoverEl.classList.add('show');
+  }
+
+  function startGame() {
+    score = 0; streak = 0; lives = 3;
+    speed = 4;
+    scoreVal.textContent = '0';
+    streakVal.textContent = '0';
+    crowdScore.textContent = '0';
+    updateLives();
+    gameoverEl.classList.remove('show');
+    gameRunning = true;
+    ballActive = false;
+    cancelAnimationFrame(animId);
+    setTimeout(launchBall, 800);
+  }
+
+  ball.addEventListener('click', hitBall);
+  ball.addEventListener('touchstart', e => { e.preventDefault(); hitBall(e); }, { passive: false });
+  document.addEventListener('click', e => { if (ballActive) hitBall(e); });
+  document.addEventListener('touchstart', e => { if (ballActive) { e.preventDefault(); hitBall(e); } }, { passive: false });
+
+  startGame();
+</script>
+</body>
+</html>
