@@ -1,0 +1,17 @@
+{
+  "name": "utsav-shah",
+  "version": "1.0.0",
+  "description": "Cricket Tap Game with Vercel Analytics",
+  "main": "Untitled-1.html",
+  "scripts": {
+    "dev": "npx serve .",
+    "build": "echo 'Static HTML project - no build required'",
+    "lint": "echo 'No linter configured for static HTML project'"
+  },
+  "keywords": ["cricket", "game", "vercel"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  }
+}
